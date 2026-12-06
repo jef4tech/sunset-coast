@@ -1,6 +1,9 @@
 import * as THREE from 'three';
+import { createFollowCamera } from './camera';
+import { createCarView } from './car-view';
 import { createPlayer } from './player';
-import { buildWaterfront } from './world';
+import { createVehicle } from './vehicle';
+import { buildWaterfront, isOnLand } from './world';
 import './style.css';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
@@ -8,7 +11,11 @@ const graphicsError = document.querySelector<HTMLElement>('#graphics-error')!;
 const hud = document.querySelector<HTMLElement>('#hud')!;
 const objective = document.querySelector<HTMLElement>('#objective')!;
 const resetButton = document.querySelector<HTMLButtonElement>('#reset')!;
+const walkingControls = document.querySelector<HTMLElement>('#walking-controls')!;
+const drivingControls = document.querySelector<HTMLElement>('#driving-controls')!;
+const vehiclePrompt = document.querySelector<HTMLElement>('#vehicle-prompt')!;
 const initialObjective = objective.textContent;
+const CONTROLS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowLeft', 'ArrowRight', 'KeyE', 'KeyR']);
 
 function lightWaterfront(scene: THREE.Scene) {
   scene.fog = new THREE.FogExp2(0xe6baa0, 0.0065);
@@ -73,7 +80,15 @@ function startScene() {
   const camera = new THREE.PerspectiveCamera(56, 1, 0.06, 1500);
   lightWaterfront(scene);
   const solids = buildWaterfront(scene);
-  const player = createPlayer(scene, camera, solids);
+  const player = createPlayer(scene, solids);
+  const vehicle = createVehicle(isOnLand, solids);
+  const follow = createFollowCamera(camera, solids);
+  const syncCar = createCarView(scene);
+  const held = new Set<string>();
+  let parkedReached = false;
+  let vehicleNotice = '';
+  let chaseYaw = 0;
+  let previousTime: number | undefined;
 
   function resize() {
     const width = Math.max(1, canvas.clientWidth);
@@ -85,27 +100,92 @@ function startScene() {
     renderer.setSize(width, height, false);
   }
 
+  function updatePrompt() {
+    const message = vehicle.occupied ? vehicleNotice
+      : vehicle.canEnter(player.position.x, player.position.z) ? 'E — Enter car' : '';
+    if (vehiclePrompt.textContent !== message) vehiclePrompt.textContent = message;
+    vehiclePrompt.hidden = !message;
+  }
+
+  function updateMode() {
+    walkingControls.hidden = vehicle.occupied;
+    drivingControls.hidden = !vehicle.occupied;
+    objective.textContent = vehicle.occupied ? 'Drive the coastal loop.'
+      : parkedReached ? 'Parking reached — explore the waterfront.' : initialObjective;
+    updatePrompt();
+  }
+
+  function interact() {
+    if (!vehicle.occupied) {
+      if (!vehicle.enter(player.position.x, player.position.z)) return;
+      chaseYaw = player.yaw;
+      player.sit();
+    } else {
+      const result = vehicle.exit(player.canStand);
+      if (result.kind !== 'exited') {
+        vehicleNotice = result.kind === 'moving' ? 'Stop the car before exiting.'
+          : 'No safe space to exit. Move the car or press R to reset.';
+        updatePrompt();
+        return;
+      }
+      player.standAt(result.point.x, result.point.z, chaseYaw);
+    }
+    held.clear();
+    vehicleNotice = '';
+    updateMode();
+  }
+
+  function reset() {
+    held.clear();
+    previousTime = undefined;
+    vehicle.reset();
+    player.reset();
+    parkedReached = false;
+    vehicleNotice = '';
+    syncCar(vehicle, 0);
+    follow(player.position.x, player.position.z, player.yaw, false);
+    updateMode();
+  }
+
   resize();
+  reset();
   renderer.render(scene, camera);
   hud.hidden = false;
 
-  function reset() {
-    player.reset();
-    objective.textContent = initialObjective;
-  }
-
   resetButton.addEventListener('click', reset);
-  player.bindInput(reset);
+  window.addEventListener('keydown', event => {
+    if (!CONTROLS.has(event.code) || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (event.code === 'KeyR') reset();
+    else if (event.code === 'KeyE') interact();
+    else held.add(event.code);
+  });
+  window.addEventListener('keyup', event => held.delete(event.code));
+  window.addEventListener('blur', () => held.clear());
   window.addEventListener('resize', resize);
-  let previousTime: number | undefined;
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) held.clear();
     previousTime = undefined;
   });
   renderer.setAnimationLoop(time => {
     const elapsed = previousTime === undefined ? 0 : Math.min((time - previousTime) / 1000, 0.05);
     previousTime = time;
-    if (player.update(elapsed)) {
-      objective.textContent = 'Parking reached — explore the waterfront.';
+    if (vehicle.occupied) {
+      const throttle = Number(held.has('KeyW')) - Number(held.has('KeyS'));
+      const steering = Number(held.has('KeyD')) - Number(held.has('KeyA'));
+      vehicle.advance(elapsed, throttle, steering);
+      const headingDelta = vehicle.pose.heading - chaseYaw;
+      chaseYaw += Math.atan2(Math.sin(headingDelta), Math.cos(headingDelta)) * (1 - Math.exp(-8 * elapsed));
+      follow(vehicle.pose.x, vehicle.pose.z, chaseYaw, true);
+      syncCar(vehicle, steering);
+    } else {
+      if (player.update(elapsed, held, vehicle.overlaps)) {
+        parkedReached = true;
+        updateMode();
+      }
+      follow(player.position.x, player.position.z, player.yaw, false);
+      updatePrompt();
     }
     renderer.render(scene, camera);
   });

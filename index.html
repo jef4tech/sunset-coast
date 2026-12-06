@@ -14,8 +14,12 @@
           <h1>Sunset Coast</h1>
           <p id="objective" role="status">Find the pier parking.</p>
         </header>
+        <p id="vehicle-prompt" role="status" hidden></p>
         <footer class="actions">
-          <p id="controls"><span><kbd>WASD</kbd> Walk</span><span><kbd>←</kbd> <kbd>→</kbd> Rotate camera</span></p>
+          <div id="controls">
+            <p id="walking-controls"><span><kbd>WASD</kbd> Walk</span><span><kbd>←</kbd> <kbd>→</kbd> Rotate camera</span></p>
+            <p id="driving-controls" hidden><span><kbd>W</kbd> Accelerate</span><span><kbd>S</kbd> Brake / Reverse</span><span><kbd>A</kbd> <kbd>D</kbd> Steer</span><span><kbd>E</kbd> Exit when stopped</span></p>
+          </div>
           <button id="reset" type="button" aria-keyshortcuts="R">Reset <kbd>R</kbd></button>
         </footer>
       </div>

@@ -70,12 +70,34 @@ body {
   font-size: 0.88rem;
 }
 
-#controls {
+#controls p {
+  margin: 0;
+}
+
+#controls p:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem 0.9rem;
-  margin: 0;
+}
+
+#controls,
+#vehicle-prompt {
   background: #172d38f2;
+}
+
+#vehicle-prompt {
+  position: fixed;
+  bottom: clamp(5.2rem, 12vh, 7rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 3rem);
+  margin: 0;
+  padding: 0.6rem 0.95rem;
+  border: 1px solid #e9ae78;
+  border-radius: 0.6rem;
+  text-align: center;
+  font-size: 0.94rem;
 }
 
 #reset {

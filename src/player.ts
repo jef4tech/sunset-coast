@@ -4,9 +4,7 @@ import { PARKING, SPAWN, inside, isOnGround } from './world';
 const RADIUS = 0.34;
 const SPEED = 4.0;
 const TURN_SPEED = 1.8;
-const CONTROLS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowLeft', 'ArrowRight', 'KeyR']);
-
-export function createPlayer(scene: THREE.Scene, camera: THREE.PerspectiveCamera, solids: THREE.Box3[]) {
+export function createPlayer(scene: THREE.Scene, solids: THREE.Box3[]) {
   const avatar = new THREE.Group();
   avatar.name = 'Player';
   scene.add(avatar);
@@ -49,49 +47,17 @@ export function createPlayer(scene: THREE.Scene, camera: THREE.PerspectiveCamera
     arms.push(arm);
   }
 
-  const held = new Set<string>();
-  const cameraSolids = solids.map(solid => solid.clone().expandByScalar(0.17));
-  const focus = new THREE.Vector3();
-  const offset = new THREE.Vector3();
-  const view = new THREE.Ray();
-  const hit = new THREE.Vector3();
   let yaw = 0;
   let stride = 0;
   let parkingReached = false;
 
-  function canWalk(x: number, z: number) {
+  function canStand(x: number, z: number) {
     if (!isOnGround(x, z, RADIUS)) return false;
     return solids.every(({ min, max }) => {
       const closestX = THREE.MathUtils.clamp(x, min.x, max.x);
       const closestZ = THREE.MathUtils.clamp(z, min.z, max.z);
       return (x - closestX) ** 2 + (z - closestZ) ** 2 >= RADIUS ** 2;
     });
-  }
-
-  function placeCamera() {
-    const sin = Math.sin(yaw);
-    const cos = Math.cos(yaw);
-    focus.copy(avatar.position).addScaledVector(camera.up, 1.47);
-    offset.set(sin * 6.8, 2.35, cos * 6.8);
-    const orbitDistance = offset.length();
-    let distance = orbitDistance;
-    view.set(focus, offset.normalize());
-    for (const solid of cameraSolids) {
-      if (view.intersectBox(solid, hit)) {
-        distance = Math.min(distance, focus.distanceTo(hit) - 0.1);
-      }
-    }
-    distance = Math.max(0.12, distance);
-    view.at(distance, camera.position);
-    // Lift the close camera and aim back at the avatar as an obstacle shortens the orbit.
-    const openView = THREE.MathUtils.smoothstep(distance, 1.3, orbitDistance);
-    camera.position.y += (1 - openView) * 1.4;
-    const lookAhead = 1.65 * openView;
-    camera.lookAt(
-      focus.x - sin * lookAhead,
-      focus.y + THREE.MathUtils.lerp(-0.45, 0.85, openView),
-      focus.z - cos * lookAhead,
-    );
   }
 
   function pose(swing: number) {
@@ -101,37 +67,21 @@ export function createPlayer(scene: THREE.Scene, camera: THREE.PerspectiveCamera
     arms[1].rotation.x = swing * 0.68;
   }
 
-  function clearHeld() {
-    held.clear();
+  function standAt(x: number, z: number, heading: number) {
+    avatar.position.set(x, 0.035, z);
+    avatar.rotation.y = heading;
+    avatar.visible = true;
+    yaw = heading;
+    stride = 0;
+    pose(0);
   }
 
   function reset() {
-    clearHeld();
-    avatar.position.set(SPAWN.x, 0.035, SPAWN.z);
-    avatar.rotation.y = 0;
-    yaw = 0;
-    stride = 0;
+    standAt(SPAWN.x, SPAWN.z, 0);
     parkingReached = false;
-    pose(0);
-    placeCamera();
   }
 
-  function bindInput(onReset: () => void) {
-    window.addEventListener('keydown', event => {
-      if (!CONTROLS.has(event.code) || event.ctrlKey || event.metaKey || event.altKey) return;
-      event.preventDefault();
-      if (event.repeat) return;
-      if (event.code === 'KeyR') onReset();
-      else held.add(event.code);
-    });
-    window.addEventListener('keyup', event => held.delete(event.code));
-    window.addEventListener('blur', clearHeld);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) clearHeld();
-    });
-  }
-
-  function update(elapsed: number) {
+  function update(elapsed: number, held: ReadonlySet<string>, overlapsCar: (x: number, z: number, radius: number) => boolean) {
     yaw += (Number(held.has('ArrowLeft')) - Number(held.has('ArrowRight'))) * TURN_SPEED * elapsed;
     const forward = Number(held.has('KeyW')) - Number(held.has('KeyS'));
     const right = Number(held.has('KeyD')) - Number(held.has('KeyA'));
@@ -146,8 +96,8 @@ export function createPlayer(scene: THREE.Scene, camera: THREE.PerspectiveCamera
       const dx = (right * cos - forward * sin) * step;
       const dz = (-right * sin - forward * cos) * step;
       // Resolve each axis so movement slides naturally along straight walls.
-      if (canWalk(x + dx, z)) position.x += dx;
-      if (canWalk(position.x, z + dz)) position.z += dz;
+      if (canStand(x + dx, z) && !overlapsCar(x + dx, z, RADIUS)) position.x += dx;
+      if (canStand(position.x, z + dz) && !overlapsCar(position.x, z + dz, RADIUS)) position.z += dz;
     }
 
     const moved = Math.hypot(position.x - x, position.z - z);
@@ -156,7 +106,6 @@ export function createPlayer(scene: THREE.Scene, camera: THREE.PerspectiveCamera
       stride += moved * 8;
     }
     pose(moved > 0 ? Math.sin(stride) * 0.43 : 0);
-    placeCamera();
 
     if (!parkingReached && inside(PARKING, position.x, position.z)) {
       parkingReached = true;
@@ -166,5 +115,10 @@ export function createPlayer(scene: THREE.Scene, camera: THREE.PerspectiveCamera
   }
 
   reset();
-  return { update, reset, bindInput };
+  return {
+    position: avatar.position as Readonly<THREE.Vector3>,
+    get yaw() { return yaw; },
+    canStand, reset, standAt, update,
+    sit() { avatar.visible = false; },
+  };
 }

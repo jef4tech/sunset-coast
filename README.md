@@ -1,6 +1,6 @@
 # Sunset Coast
 
-Sunset Coast is an original browser-based 3D coastal sandbox. In M1, start in the pedestrian plaza, spot the Ferris wheel, and follow the marked path to pier parking. After reaching parking, you can walk the rest of the waterfront.
+Sunset Coast is an original browser-based 3D coastal sandbox. Start in the pedestrian plaza, spot the Ferris wheel, and follow the marked path to pier parking. The free teal car is parked near the lot's driveway, facing the coastal road.
 
 ## Prerequisites
 
@@ -26,7 +26,20 @@ npm run dev
 | --- | --- |
 | W, A, S, D | Walk relative to the camera |
 | Left and right arrows | Rotate the camera around the player |
-| R or the Reset button | Return to the plaza and restore the starting view |
+| E near the car | Take the driver’s seat |
+| R or the Reset button | Restore the player and the car to their starting positions |
+
+## Driving controls
+
+| Input | Action |
+| --- | --- |
+| W | Accelerate |
+| S | Brake, then reverse if held |
+| A, D | Steer while rolling |
+| E | Exit once the car is nearly stopped and has space beside it |
+| R or the Reset button | Return to the plaza and put the car back in parking |
+
+Follow the driveway to the coastal road and use either junction to enter the inner loop. Release the accelerator to coast to a stop before exiting. If the car gets wedged against an obstacle, reverse away or reset.
 
 ## Build
 
@@ -35,3 +48,5 @@ npm run build
 ```
 
 This checks the TypeScript and writes the production files to `dist/`.
+
+Run the vehicle and safe-exit checks with `node --test tests/vehicle.test.mjs`.

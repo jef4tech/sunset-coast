@@ -19,6 +19,10 @@ export function isOnGround(x: number, z: number, radius: number) {
   return WALKABLE.some(area => inside(area, x, z, radius));
 }
 
+export function isOnLand(x: number, z: number) {
+  return inside(LAND, x, z);
+}
+
 export function buildWaterfront(scene: THREE.Scene) {
   const solids: THREE.Box3[] = [];
   const cube = new THREE.BoxGeometry();
