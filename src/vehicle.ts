@@ -54,8 +54,8 @@ function separation(pose: VehiclePose, x: number, z: number) {
   );
 }
 
-export function createVehicle(isOnLand: GroundCheck, solids: readonly Box3[]) {
-  const pose = { ...HOME };
+export function createVehicle(isOnLand: GroundCheck, solids: readonly Box3[], home = HOME) {
+  const pose = { ...home };
   let occupied = false;
   let speed = 0;
   let wheelTravel = 0;
@@ -128,8 +128,8 @@ export function createVehicle(isOnLand: GroundCheck, solids: readonly Box3[]) {
     }
   }
 
-  function reset() {
-    Object.assign(pose, HOME);
+  function reset(location = home) {
+    Object.assign(pose, location);
     occupied = false;
     speed = 0;
     wheelTravel = 0;
@@ -140,6 +140,7 @@ export function createVehicle(isOnLand: GroundCheck, solids: readonly Box3[]) {
     pose: pose as Readonly<VehiclePose>,
     get occupied() { return occupied; },
     get wheelTravel() { return wheelTravel; },
+    inReach(x: number, z: number) { return separation(pose, x, z) <= ENTRY_REACH; },
     advance, canEnter, enter, exit, reset,
     overlaps(x: number, z: number, radius: number) {
       return separation(pose, x, z) < radius;

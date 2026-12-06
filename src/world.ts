@@ -1,30 +1,8 @@
 import * as THREE from 'three';
-
-// Distances are in metres. +X runs along the coast and -Z points out to sea.
-export type Area = { left: number; right: number; near: number; far: number };
-
-export const SPAWN = { x: 0, z: 5 };
-export const PARKING: Area = { left: 5, right: 23, near: -6, far: -19 };
-const LAND: Area = { left: -62, right: 62, near: 48, far: -25 };
-const PIER: Area = { left: -22, right: -6, near: -21, far: -57 };
-const QUAY: Area = { left: 37, right: 57, near: -21, far: -34 };
-const WALKABLE = [LAND, PIER, QUAY];
-
-export function inside(area: Area, x: number, z: number, inset = 0) {
-  return x >= area.left + inset && x <= area.right - inset
-    && z >= area.far + inset && z <= area.near - inset;
-}
-
-export function isOnGround(x: number, z: number, radius: number) {
-  return WALKABLE.some(area => inside(area, x, z, radius));
-}
-
-export function isOnLand(x: number, z: number) {
-  return inside(LAND, x, z);
-}
+import { LAND, PIER, QUAY, PARKING, signs, palms, buildings, collisionBoxes, type Area } from './layout';
 
 export function buildWaterfront(scene: THREE.Scene) {
-  const solids: THREE.Box3[] = [];
+
   const cube = new THREE.BoxGeometry();
   const pole = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
   const leaf = new THREE.SphereGeometry(0.5, 7, 4);
@@ -65,9 +43,7 @@ export function buildWaterfront(scene: THREE.Scene) {
     const mesh = piece(cube, material, x, y, z, width, height, depth);
     mesh.castShadow = solid;
     mesh.receiveShadow = true;
-    if (solid) {
-      solids.push(new THREE.Box3().setFromCenterAndSize(mesh.position, mesh.scale));
-    }
+
     return mesh;
   }
 
@@ -117,9 +93,6 @@ export function buildWaterfront(scene: THREE.Scene) {
     const top = new THREE.Vector3(x + lean, height, z);
     const trunk = bar(darkWood, bottom, top, 0.32);
     trunk.castShadow = true;
-    solids.push(new THREE.Box3().setFromCenterAndSize(
-      new THREE.Vector3(x, 0.5, z), new THREE.Vector3(0.34, 1, 0.34),
-    ));
     for (let i = 0; i < 7; i++) {
       const angle = i * Math.PI * 2 / 7;
       const frond = piece(leaf, i % 2 ? palmLight : palmDark,
@@ -186,8 +159,6 @@ export function buildWaterfront(scene: THREE.Scene) {
     paintLeft.rotation.y = -0.78;
     paintRight.rotation.y = 0.78;
   }
-  sign('Pier parking', 'P   ↑', 9.2, -6.15, 4.9, '#274e53');
-  sign('Sunset Pier', 'BOARDWALK  ↑', -12, -12.1, 3.8, '#944b3e');
 
   surface(asphalt, PARKING, 0.029);
   for (let x = 6; x <= 22; x += 2.65) {
@@ -232,7 +203,6 @@ export function buildWaterfront(scene: THREE.Scene) {
   for (const x of [37.15, 56.85]) {
     for (const z of [-31, -27]) box(teal, x, 0.46, z, 0.19, 0.98, 0.19);
   }
-  sign('Marina overlook', 'WATERFRONT  ↑', 46, -21, 4.3, '#345c63');
 
   // Twin rims and open spokes keep the wheel recognisable against the sky.
   const wheel = new THREE.Vector3(-14, 10.8, -46);
@@ -285,18 +255,8 @@ export function buildWaterfront(scene: THREE.Scene) {
       }
     }
   }
-
-  building(31, 3, 10, 10, 7, paint(0xdf9a80));
-  building(-30, 1, 12, 10, 8.1, paint(0x9fbdb4));
-  building(-7, 29, 10, 8, 8.5, paint(0xe0af83));
-  building(7, 29, 10, 8, 6.4, paint(0x9eb7ac));
-
-  const palms = [
-    [-10.5, -4.5, 6.4, -0.45], [12.2, 1.8, 6.3, 0.62],
-    [17.8, -10.7, 7.2, 0.56], [-23.5, -13, 6.5, -0.56],
-    [30, -12, 7.5, 0.46], [46, -13, 6.4, 0.38],
-    [-10, 10.2, 6, -0.34], [10, 10.2, 6.7, 0.35],
-  ];
+  for (const [x, z, w, d, h, color] of buildings) building(x, z, w, d, h, paint(color));
+  for (const [title, detail, x, z, w, color] of signs) sign(title, detail, x, z, w, color);
   for (const [x, z, height, lean] of palms) palm(x, z, height, lean);
   for (const x of [-10.5, 12.2]) {
     const z = x < 0 ? -4.5 : 1.8;
@@ -304,5 +264,5 @@ export function buildWaterfront(scene: THREE.Scene) {
     box(palmDark, x, 0.34, z, 2.35, 0.08, 2.06);
   }
 
-  return solids;
+  return collisionBoxes();
 }

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import type { createVehicle } from './vehicle';
 
 export function createCarView(scene: THREE.Scene) {
   const car = new THREE.Group();
@@ -61,12 +60,13 @@ export function createCarView(scene: THREE.Scene) {
     }
   }
 
-  return function sync(vehicle: ReturnType<typeof createVehicle>, steering: number) {
-    car.position.set(vehicle.pose.x, 0.035, vehicle.pose.z);
-    car.rotation.y = vehicle.pose.heading;
+  function sync(x: number, z: number, heading: number, wheelTravel: number, steering: number) {
+    car.position.set(x, 0.035, z);
+    car.rotation.y = heading;
     for (const wheel of wheels) {
       if (wheel.front) wheel.pivot.rotation.y = -steering * 0.35;
-      wheel.axle.rotation.x = -vehicle.wheelTravel / 0.32;
+      wheel.axle.rotation.x = -wheelTravel / 0.32;
     }
-  };
+  }
+  return { car, sync };
 }
