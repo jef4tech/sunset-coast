@@ -1,0 +1,21 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1b2932;
+  background: #eaf3f6;
+}
+
+body {
+  margin: 0;
+}
+
+#scene:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100vh;
+}
+
+#graphics-error {
+  max-width: 36rem;
+  margin: 12vh auto 0;
+  padding: 0 1.25rem;
+}
