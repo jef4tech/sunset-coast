@@ -199,8 +199,14 @@ export function buildWaterfront(scene: THREE.Scene) {
     box(cream, (left + right) / 2, 0.055, edge === 13 ? edge - 0.13 : edge + 0.13,
       right - left, 0.014, 0.26);
   }
+  // Continue the crossing across the two curb breaks to the plaza and shop pavement.
+  for (const [far, near] of [[PLAZA.near, 13], [21, 24.9]]) {
+    surface(concrete, { left: -1.65, right: 1.65, far, near }, 0.052);
+  }
   for (let x = -59; x < 60; x += 5) {
-    if (Math.abs(Math.abs(x) - 21) > 4) box(lane, x, 0.032, 17, 2.2, 0.008, 0.095);
+    if (Math.abs(x) > 2.6 && Math.abs(Math.abs(x) - 21) > 4) {
+      box(lane, x, 0.032, 17, 2.2, 0.008, 0.095);
+    }
   }
   for (const x of [-21, 21]) {
     for (const z of [24, 29, 34]) box(lane, x, 0.032, z, 0.095, 0.008, 2.1);
