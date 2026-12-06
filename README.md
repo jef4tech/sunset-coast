@@ -1,6 +1,6 @@
 # Sunset Coast
 
-Sunset Coast is an original browser-based 3D coastal sandbox. The M0 scene uses Three.js to draw a lit placeholder cube on a ground plane.
+Sunset Coast is an original browser-based 3D coastal sandbox. In M1, start in the pedestrian plaza, spot the Ferris wheel, and follow the marked path to pier parking. After reaching parking, you can walk the rest of the waterfront.
 
 ## Prerequisites
 
@@ -19,6 +19,14 @@ npm run dev
 ```
 
 `npm ci` installs the versions recorded in `package-lock.json`. Vite serves the project locally and updates the browser as you edit. Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/) and keep the terminal open while you work. Press `Ctrl+C` to stop the server.
+
+## Walking controls
+
+| Input | Action |
+| --- | --- |
+| W, A, S, D | Walk relative to the camera |
+| Left and right arrows | Rotate the camera around the player |
+| R or the Reset button | Return to the plaza and restore the starting view |
 
 ## Build
 

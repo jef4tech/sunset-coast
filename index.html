@@ -3,11 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
     <title>Sunset Coast</title>
   </head>
   <body>
     <main>
-      <canvas id="scene" aria-label="A lit cube on a flat ground plane"></canvas>
+      <canvas id="scene" aria-label="Third-person view of the Sunset Coast waterfront" aria-describedby="controls"></canvas>
+      <div id="hud" hidden>
+        <header class="mission">
+          <h1>Sunset Coast</h1>
+          <p id="objective" role="status">Find the pier parking.</p>
+        </header>
+        <footer class="actions">
+          <p id="controls"><span><kbd>WASD</kbd> Walk</span><span><kbd>←</kbd> <kbd>→</kbd> Rotate camera</span></p>
+          <button id="reset" type="button" aria-keyshortcuts="R">Reset <kbd>R</kbd></button>
+        </footer>
+      </div>
       <section id="graphics-error" role="alert" hidden>
         <h1>Sunset Coast couldn’t start its 3D scene</h1>
         <p>Sunset Coast needs WebGL 2. Reload the page, or try a browser with hardware acceleration enabled.</p>
