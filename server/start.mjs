@@ -9,8 +9,9 @@ const clients = new Map();
 server.on('listening', () =>
   console.log('Sunset Coast session listening on ws://' + host + ':' + port),
 );
-server.on('connection', (socket) => {
-  const id = room.join();
+server.on('connection', (socket, request) => {
+  const token = new URL(request.url, 'http://localhost').searchParams.get('resume');
+  const id = room.join(token);
   if (!id) return socket.close(1008, 'Session full');
   const peer = { id, lastPong: performance.now() };
   clients.set(socket, peer);
@@ -32,7 +33,7 @@ server.on('connection', (socket) => {
     }
     room.receive(id, msg, performance.now());
   });
-  socket.send(JSON.stringify({ type: 'welcome', id }));
+  socket.send(JSON.stringify({ type: 'welcome', id, resume: room.tokenFor(id) }));
   socket.send(JSON.stringify(room.snapshot()));
 });
 let last = performance.now(),

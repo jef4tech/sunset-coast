@@ -24,7 +24,16 @@ In the second terminal run `npm run dev`. Open [http://127.0.0.1:5173/](http://1
 
 The Node.js server uses the open-source ws package. Browsers send control inputs over WebSocket. The server checks interaction distance, assigns seats, simulates at 40 Hz and sends snapshots at 20 Hz. The client smooths the positions it receives. Player IDs are temporary. The two vehicle IDs last for the server session.
 
-Input expires after 400 ms without a refresh. A reserved car coasts when input expires. A socket close releases its seat immediately. A broken connection that cannot send a close is terminated after four seconds without a pong, checked every 50 ms. Recovery returns the car to its bay if clear, or stops it in place. Clients retry every two seconds and rejoin in the plaza with a new ID.
+Input expires after 400 ms without a refresh. A reserved car coasts when input expires. A socket close releases its seat immediately. A broken connection that cannot send a close is terminated after four seconds without a pong, checked every 50 ms. Recovery returns the car to its bay if clear, or stops it in place. Clients retry every two seconds. Once the old connection releases its slot, the returning tab respawns in the plaza with the same identity and wanted status. A server-issued token stays in that tab’s session storage. Open the URL in an independent tab for the second player. A server restart ends the session and clears its records.
+
+## Waterfront collision playtest
+
+1. Leave one player in the teal-outlined pedestrian plaza. Walk the other to Car 1 at the driveway end of parking.
+2. Drive straight out of the bay and across the boulevard. The orange test marker stands on the far shoulder beyond the eastern leg of the inner loop. Turn onto the loop for a peaceful drive, or continue straight to test the marker.
+3. A slow bump stops the car. An impact at **5 m/s (18 km/h)** or faster tips the marker, records the incident and marks that driver wanted. Both HUDs identify the responsible driver. Walking into the plaza, resetting and reconnecting in the same tab preserve wanted status.
+4. Back away or reset. After all player cars stay at least 3 m clear of the marker’s centre (measured from each car’s footprint) for five seconds, it stands upright again. Swap roles and repeat. Restart the session server for a completely neutral run.
+
+Provisional tuning lives in `server/activity.mjs`: pedestrian count (0–3), traffic count (0–1), impact speed and repair delay. Walkers use three short sidewalks clear of the parking entrance. The ochre civilian car follows the inner loop. Actors stop near players or their cars and try a clear waypoint after three seconds of obstruction. Their movement never pushes players. Only the orange marker can create an incident.
 
 ## Two-device LAN playtest
 

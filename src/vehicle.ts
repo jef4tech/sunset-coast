@@ -20,7 +20,7 @@ function localPoint(pose: VehiclePose, x: number, z: number): Point {
   return { x: pose.x + x * cos + z * sin, z: pose.z - x * sin + z * cos };
 }
 
-function hasClearance(pose: VehiclePose, isOnLand: GroundCheck, solids: readonly Box3[]) {
+function hasClearance(pose: VehiclePose, isOnLand: GroundCheck, solids: readonly Box3[], onContact?: (box: Box3) => void) {
   const sin = Math.sin(pose.heading);
   const cos = Math.cos(pose.heading);
   const c = Math.abs(cos);
@@ -30,16 +30,19 @@ function hasClearance(pose: VehiclePose, isOnLand: GroundCheck, solids: readonly
   // The inland drivable ground is rectangular, so these extremes bound every corner.
   if (!isOnLand(pose.x - extentX, pose.z - extentZ)
     || !isOnLand(pose.x + extentX, pose.z + extentZ)) return false;
-  return solids.every(({ min, max }) => {
+  return solids.every((solidsBox) => {
+    const { min, max } = solidsBox;
     const dx = (min.x + max.x) / 2 - pose.x;
     const dz = (min.z + max.z) / 2 - pose.z;
     const w = (max.x - min.x) / 2;
     const l = (max.z - min.z) / 2;
     // Separating axes of the building box and the rotated vehicle footprint.
-    return Math.abs(dx) >= w + extentX
+    const separated = Math.abs(dx) >= w + extentX
       || Math.abs(dz) >= l + extentZ
       || Math.abs(dx * cos - dz * sin) >= HALF_WIDTH + w * c + l * s
       || Math.abs(dx * sin + dz * cos) >= HALF_LENGTH + w * s + l * c;
+    if (!separated) onContact?.(solidsBox);
+    return separated;
   });
 }
 
@@ -97,7 +100,7 @@ export function createVehicle(isOnLand: GroundCheck, solids: readonly Box3[], ho
     return { kind: 'blocked' } as const;
   }
 
-  function advance(elapsed: number, throttle: number, steer: number) {
+  function advance(elapsed: number, throttle: number, steer: number, impact?: (box: Box3, speed: number) => void) {
     if (!occupied) return;
     remaining += elapsed;
     while (remaining >= STEP) {
@@ -119,7 +122,7 @@ export function createVehicle(isOnLand: GroundCheck, solids: readonly Box3[], ho
         z: pose.z - Math.cos(midHeading) * speed * STEP,
         heading: pose.heading + turn,
       };
-      if (hasClearance(next, isOnLand, solids)) {
+      if (hasClearance(next, isOnLand, solids, box => impact?.(box, Math.abs(speed)))) {
         Object.assign(pose, next);
         wheelTravel += speed * STEP;
       } else {

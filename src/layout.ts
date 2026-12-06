@@ -4,6 +4,20 @@ import * as THREE from 'three';
 export type Area = { left: number; right: number; near: number; far: number };
 
 export const SPAWN = { x: 0, z: 5 };
+export const PLAZA: Area = { left: -17, right: 17, far: -9, near: 12 };
+// The bend at the inland end of the east road faces this roadside marker.
+export const MARKER = { x: 20.575, z: 43.4, width: 1.8, depth: 0.7 };
+export const SIDEWALKS = [
+  [[-36, 10.8], [-20, 10.8]],
+  [[28, 11.2], [44, 11.2]],
+  [[-12, 23], [10, 23]],
+] as const;
+export function footprint(x: number, z: number, width: number, depth: number) {
+  return new THREE.Box3(
+    new THREE.Vector3(x - width / 2, 0, z - depth / 2),
+    new THREE.Vector3(x + width / 2, 2, z + depth / 2),
+  );
+}
 export const PARKING: Area = { left: 5, right: 23, near: -6, far: -19 };
 export const LAND: Area = { left: -62, right: 62, near: 48, far: -25 };
 export const PIER: Area = { left: -22, right: -6, near: -21, far: -57 };
@@ -36,12 +50,18 @@ export const palms = [
   [46, -13, 6.4, 0.38],
   [-10, 10.2, 6, -0.34],
   [10, 10.2, 6.7, 0.35],
+  [-14, 22, 5.6, -0.28],
+  [2.8, 22, 6.2, 0.34],
+  [14, 22, 5.9, -0.24],
 ];
 export const buildings = [
-  [31, 3, 10, 10, 7, 0xdf9a80],
-  [-30, 1, 12, 10, 8.1, 0x9fbdb4],
-  [-7, 29, 10, 8, 8.5, 0xe0af83],
-  [7, 29, 10, 8, 6.4, 0x9eb7ac],
+  // Centre, footprint, height, stucco, boulevard-facing side, storefront name if present.
+  [31, 3, 10, 10, 5.6, 0xe2ac91, 1, 'Tide & Toast'],
+  [-30, 1, 12, 10, 7.9, 0xd7c3a1, 1, null],
+  [-12, 29, 7.1, 8, 6.8, 0xe1b088, -1, null],
+  [-4, 29, 7.1, 8, 4.7, 0xf0cf9c, -1, 'Cove Books'],
+  [4, 29, 7.1, 8, 4.9, 0xdca68e, -1, 'Juniper Market'],
+  [12, 29, 7.1, 8, 7.6, 0xc4c3a3, -1, null],
 ] as const;
 export const signs = [
   ['Pier parking', 'P   ↑', 9.2, -6.15, 4.9, '#274e53'],

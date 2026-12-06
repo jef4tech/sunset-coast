@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export function createCarView(scene: THREE.Scene) {
+export function createCarView(scene: THREE.Scene, color = 0x2a8b82) {
   const car = new THREE.Group();
   car.name = 'Civilian car';
   scene.add(car);
@@ -10,7 +10,7 @@ export function createCarView(scene: THREE.Scene) {
   const hub = new THREE.CylinderGeometry(0.15, 0.15, 0.025, 12);
   const cabin = new THREE.CylinderGeometry(0.81, 1, 1, 4, 1, false, Math.PI / 4);
   const paint = (color: number, roughness = 0.75) => new THREE.MeshStandardMaterial({ color, roughness });
-  const body = paint(0x2a8b82, 0.53);
+  const body = paint(color, 0.53);
   const glass = paint(0x315864, 0.34);
   const rubber = paint(0x252833);
   const trim = paint(0xd5ccc2, 0.43);

@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { createPlayer } from './player';
 import { createCarView } from './car-view';
 import type { createFollowCamera } from './camera';
+import { MARKER } from './layout';
 
 type Pose = { id: string; x: number; z: number; heading: number };
-type Person = Pose & { yaw: number; parked: boolean; notice: string; nearby: string | null };
+type Person = Pose & { yaw: number; parked: boolean; notice: string; nearby: string | null; wanted:boolean; protected:boolean };
 type Car = Pose & { driver: string | null; travel: number; steer: number };
-type State = { players: Person[]; cars: Car[] };
+type Actor = Omit<Pose,'id'> & { kind:'walker'|'traffic'; travel:number };
+type State = { players: Person[]; cars: Car[]; actors?:Actor[]; damaged?:boolean;
+  lastIncident?: {number:number; driver:string; car:string} };
 const angle = (a: number, b: number, t: number) =>
   a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
@@ -60,6 +63,41 @@ export function playSession(
     return { ...view, label, initialized: false };
   });
   let state: State = { players: [], cars: [] };
+  const civilians = new Map<number, ReturnType<typeof addCivilian>>();
+  function addCivilian(kind:Actor['kind']) {
+    const pedestrian = kind === 'walker' ? createPlayer(scene) : null;
+    const traffic = pedestrian ? null : createCarView(scene, 0xbd7744);
+    const group = pedestrian?.avatar ?? traffic!.car;
+    let first = true;
+    function update(actor:Actor, blend:number) {
+      const t = first || Math.hypot(group.position.x-actor.x,group.position.z-actor.z)>4 ? 1 : blend;
+      first = false;
+      const x = THREE.MathUtils.lerp(group.position.x,actor.x,t);
+      const z = THREE.MathUtils.lerp(group.position.z,actor.z,t);
+      const heading = angle(group.rotation.y,actor.heading,t);
+      if (traffic) traffic.sync(x,z,heading,actor.travel,0);
+      else {
+        group.position.set(x,0.035,z);
+        group.rotation.y = heading;
+        pedestrian!.pose(Math.sin(actor.travel*8)*0.38);
+      }
+    }
+    return { group, update };
+  }
+  const post = new THREE.Group();
+  post.position.set(MARKER.x,0,MARKER.z);
+  scene.add(post);
+  const boardPaint = new THREE.MeshStandardMaterial({color:0xe99336});
+  const board = new THREE.Mesh(new THREE.BoxGeometry(MARKER.width,1.65,MARKER.depth),boardPaint);
+  board.position.y=0.87;
+  post.add(board);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(MARKER.width+0.02,0.18,MARKER.depth+0.02),
+    new THREE.MeshStandardMaterial({color:0xffe1ad}));
+  stripe.position.y=1.35;
+  post.add(stripe);
+  const markerLabel=nameplate();
+  markerLabel.sprite.position.set(MARKER.x,2.3,MARKER.z);
+  scene.add(markerLabel.sprite);
   let id = '',
     seq = 0,
     lastHeard = 0,
@@ -85,13 +123,17 @@ export function playSession(
   function connect() {
     status.textContent = 'Connecting…';
     const address = import.meta.env.VITE_SESSION_URL || 'ws://' + location.hostname + ':8787';
-    socket = new WebSocket(address);
+    const url = new URL(address);
+    const resume = sessionStorage.getItem('sunset-resume:'+address);
+    if (resume) url.searchParams.set('resume', resume);
+    socket = new WebSocket(url);
     lastHeard = performance.now();
     socket.onmessage = (event) => {
       lastHeard = performance.now();
       const m = JSON.parse(event.data);
       if (m.type === 'welcome') {
         id = m.id;
+        sessionStorage.setItem('sunset-resume:'+address,m.resume);
         seq = 0;
         return;
       }
@@ -101,6 +143,15 @@ export function playSession(
       if (before !== owned()?.id) clear();
       const me = self();
       if (!me) return;
+      element('standing').textContent = [me.protected?'Protected plaza':'Public waterfront',
+        me.wanted?'Wanted · roadside marker damage':'Neutral'].join(' · ');
+      const incident = state.lastIncident;
+      element('incident').hidden = !incident;
+      if (incident) element('incident').textContent = 'Incident '+incident.number+' · '+
+        (incident.driver===id?'You damaged the marker':incident.driver+' damaged the marker')+' in '+incident.car+'.';
+      post.rotation.z = state.damaged ? 1.22 : 0;
+      boardPaint.color.setHex(state.damaged ? 0x894b45 : 0xe99336);
+      markerLabel.set(state.damaged?'Damaged marker':'Test marker');
       status.textContent = 'Connected · ' + id + ' · ' + state.players.length + '/2';
       const driving = !!owned();
       element('driving-controls').hidden = !driving;
@@ -120,6 +171,9 @@ export function playSession(
       id = '';
       held.clear();
       state = { players: [], cars: [] };
+      for (const civilian of civilians.values()) civilian.group.visible=false;
+      element('standing').textContent='';
+      element('incident').hidden=true;
       status.textContent =
         'Disconnected · ' + (event.reason || 'session unavailable') + ' · retrying';
       prompt.hidden = true;
@@ -171,6 +225,12 @@ export function playSession(
     const dt = Math.min((time - lastFrame) / 1000, 0.1);
     lastFrame = time;
     const t = 1 - Math.exp(-22 * dt);
+    state.actors?.forEach((actor,i)=>{
+      if (!civilians.has(i)) civilians.set(i,addCivilian(actor.kind));
+      const civilian = civilians.get(i)!;
+      civilian.group.visible = true;
+      civilian.update(actor,t);
+    });
     state.cars.forEach((s, i) => {
       const v = cars[i],
         p = v.car.position;

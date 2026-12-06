@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LAND, PIER, QUAY, PARKING, signs, palms, buildings, collisionBoxes, type Area } from './layout';
+import { LAND, PIER, QUAY, PARKING, PLAZA, SIDEWALKS, signs, palms, buildings, collisionBoxes, type Area } from './layout';
 
 export function buildWaterfront(scene: THREE.Scene) {
 
@@ -60,7 +60,7 @@ export function buildWaterfront(scene: THREE.Scene) {
     return mesh;
   }
 
-  function sign(title: string, detail: string, x: number, z: number, width: number, color: string) {
+  function lettering(title: string, detail: string, color: string) {
     const panel = document.createElement('canvas');
     panel.width = 512;
     panel.height = 192;
@@ -73,17 +73,21 @@ export function buildWaterfront(scene: THREE.Scene) {
     ink.fillStyle = '#fff2d8';
     ink.textAlign = 'center';
     ink.font = '700 57px Georgia';
-    ink.fillText(title, 256, 83);
+    ink.fillText(title, 256, detail ? 83 : 116, 460);
     ink.font = '700 27px system-ui';
     ink.fillText(detail, 256, 139);
     const map = new THREE.CanvasTexture(panel);
     map.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map });
+  }
+
+  function sign(title: string, detail: string, x: number, z: number, width: number, color: string) {
     const height = width * 192 / 512;
     box(navy, x, 1.35, z, width, 0.14, 0.17);
     for (const offset of [-0.34, 0.34]) {
       box(navy, x + width * offset, 0.68, z, 0.12, 1.36, 0.16, true);
     }
-    const face = new THREE.MeshBasicMaterial({ map });
+    const face = lettering(title, detail, color);
     piece(new THREE.PlaneGeometry(), face, x, 1.35 + height / 2, z + 0.09, width, height, 1);
     box(navy, x, 1.35 + height / 2, z, width, height, 0.14);
   }
@@ -144,7 +148,16 @@ export function buildWaterfront(scene: THREE.Scene) {
 
   // Plaza, promenade and distinct paving along the parking route.
   surface(concrete, { left: -62, right: 62, far: -13, near: -9 }, 0.018);
-  surface(pavers, { left: -17, right: 17, far: -9, near: 12 }, 0.02);
+  surface(pavers, PLAZA, 0.02);
+  for (const [[x1,z],[x2]] of SIDEWALKS) {
+    surface(concrete, { left:x1-1, right:x2+1, far:z-0.85, near:z+0.85 }, 0.018);
+  }
+  for (const x of [PLAZA.left, PLAZA.right]) {
+    box(teal, x, 0.05, 1.5, 0.16, 0.01, 21);
+  }
+  for (const z of [PLAZA.far, PLAZA.near]) {
+    box(teal, 0, 0.05, z, 34, 0.01, 0.16);
+  }
   for (let x = -16; x <= 16; x += 4) {
     box(terracotta, x, 0.024, 1.5, 0.035, 0.006, 20.8);
   }
@@ -174,6 +187,18 @@ export function buildWaterfront(scene: THREE.Scene) {
     { left: -17.5, right: 17.5, far: 35, near: 42 },
   ];
   for (const road of roads) surface(asphalt, road, 0.025);
+  // Flush pavers and kerbs stop at crossings and the parking driveway.
+  for (const [left, right, far, near, edge] of [
+    [-42, -1.65, 9, 13, 13],
+    [1.65, 19, 9, 13, 13],
+    [24.5, 46, 9, 13, 13],
+    [-17.5, -1.65, 21, 24.9, 21],
+    [1.65, 17.5, 21, 24.9, 21],
+  ]) {
+    surface(pavers, { left, right, far, near }, 0.052);
+    box(cream, (left + right) / 2, 0.055, edge === 13 ? edge - 0.13 : edge + 0.13,
+      right - left, 0.014, 0.26);
+  }
   for (let x = -59; x < 60; x += 5) {
     if (Math.abs(Math.abs(x) - 21) > 4) box(lane, x, 0.032, 17, 2.2, 0.008, 0.095);
   }
@@ -236,7 +261,9 @@ export function buildWaterfront(scene: THREE.Scene) {
   box(teal, wheel.x, 0.58, wheel.z, 9, 1.16, 4.8, true);
   box(cream, wheel.x, 1.18, wheel.z, 9.1, 0.12, 4.9);
 
-  function building(x: number, z: number, width: number, depth: number, height: number, material: THREE.Material) {
+  const signPlane = new THREE.PlaneGeometry();
+  function building([x, z, width, depth, height, color, facing, shop]: typeof buildings[number]) {
+    const material = paint(color);
     box(material, x, height / 2, z, width, height, depth, true);
     box(cream, x, height, z, width + 0.35, 0.3, depth + 0.35);
     box(material, x, height + 0.35, z, width * 0.58, 0.7, depth * 0.7);
@@ -247,15 +274,37 @@ export function buildWaterfront(scene: THREE.Scene) {
       box(glass, x, 1.06, front, 1.25, 2.12, 0.05);
       for (let offset = 1.9; offset < width / 2 - 0.4; offset += 1.8) {
         for (const column of [-offset, offset]) {
-          for (let y = 1.65; y < height - 0.7; y += 2.05) {
+          for (let y = 1.65; y < height - 0.7; y += shop && side === facing ? 4.8 : 2.05) {
             box(glass, x + column, y, front, 0.84, 1.12, 0.065);
             box(cream, x + column, y - 0.59, front, 0.99, 0.11, 0.14);
           }
         }
       }
     }
+    const front = z + depth * facing / 2;
+    if (shop) {
+      const canopy = shop === 'Juniper Market' ? teal : terracotta;
+      for (const side of [-1, 1]) {
+        box(glass, x + side * width * 0.24, 1.48, front + facing * 0.075, width * 0.28, 1.9, 0.11);
+      }
+      for (let i = 0; i < 9; i++) {
+        box(i % 2 ? cream : canopy, x + (i - 4) * width * 0.095,
+          2.67, front + facing * 0.43, width * 0.095, 0.16, 0.86).rotation.x = facing * 0.13;
+      }
+      const label = piece(signPlane, lettering(shop, '', '#365557'), x, 3.42,
+        front + facing * 0.065, width * 0.63, 0.92, 1);
+      label.rotation.y = facing < 0 ? Math.PI : 0;
+    } else {
+      for (const offset of [-1.9, 1.9]) {
+        box(cream, x + offset, 3.1, front + facing * 0.34, 1.8, 0.16, 0.78);
+        box(navy, x + offset, 3.48, front + facing * 0.72, 1.72, 0.09, 0.08);
+        for (const post of [-0.76, 0, 0.76]) {
+          box(navy, x + offset + post, 3.32, front + facing * 0.72, 0.06, 0.4, 0.06);
+        }
+      }
+    }
   }
-  for (const [x, z, w, d, h, color] of buildings) building(x, z, w, d, h, paint(color));
+  for (const frontage of buildings) building(frontage);
   for (const [title, detail, x, z, w, color] of signs) sign(title, detail, x, z, w, color);
   for (const [x, z, height, lean] of palms) palm(x, z, height, lean);
   for (const x of [-10.5, 12.2]) {
