@@ -268,6 +268,25 @@ export function buildWaterfront(scene: THREE.Scene) {
   box(cream, wheel.x, 1.18, wheel.z, 9.1, 0.12, 4.9);
 
   const signPlane = new THREE.PlaneGeometry();
+  function shopFascia(name: string, width: number, background: string) {
+    const height = 0.98;
+    const panel = document.createElement('canvas');
+    panel.width = Math.round(width * 128);
+    panel.height = Math.round(height * 128);
+    const ink = panel.getContext('2d')!;
+    ink.fillStyle = background;
+    ink.fillRect(0, 0, panel.width, panel.height);
+    ink.fillStyle = '#fff0d2';
+    for (const y of [7, panel.height - 10]) ink.fillRect(10, y, panel.width - 20, 3);
+    ink.textAlign = 'center';
+    ink.textBaseline = 'middle';
+    ink.font = 'bold 79px Georgia, serif';
+    ink.fillText(name, panel.width / 2, panel.height / 2, panel.width - 64);
+    const map = new THREE.CanvasTexture(panel);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map });
+  }
+
   function building([x, z, width, depth, height, color, facing, shop]: typeof buildings[number]) {
     const material = paint(color);
     box(material, x, height / 2, z, width, height, depth, true);
@@ -297,8 +316,11 @@ export function buildWaterfront(scene: THREE.Scene) {
         box(i % 2 ? cream : canopy, x + (i - 4) * width * 0.095,
           2.67, front + facing * 0.43, width * 0.095, 0.16, 0.86).rotation.x = facing * 0.13;
       }
-      const label = piece(signPlane, lettering(shop, '', '#365557'), x, 3.42,
-        front + facing * 0.065, width * 0.63, 0.92, 1);
+      // Align the painted fascia with the awning beneath it.
+      const signWidth = width * 0.855;
+      box(cream, x, 3.27, front + facing * 0.065, signWidth + 0.12, 1.08, 0.13);
+      const face = shopFascia(shop, signWidth, canopy === teal ? '#275651' : '#864937');
+      const label = piece(signPlane, face, x, 3.27, front + facing * 0.14, signWidth, 0.98, 1);
       label.rotation.y = facing < 0 ? Math.PI : 0;
     } else {
       for (const offset of [-1.9, 1.9]) {
