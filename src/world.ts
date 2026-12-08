@@ -203,6 +203,8 @@ export function buildWaterfront(scene: THREE.Scene) {
   for (const [far, near] of [[PLAZA.near, 13], [21, 24.9]]) {
     surface(concrete, { left: -1.65, right: 1.65, far, near }, 0.052);
   }
+  // Bridge the parking driveway with a flush concrete apron so the north sidewalk continues cleanly.
+  surface(concrete, { left: 19, right: 24.5, far: 9, near: 13 }, 0.038, 0.02);
   for (let x = -59; x < 60; x += 5) {
     if (Math.abs(x) > 2.6 && Math.abs(Math.abs(x) - 21) > 4) {
       box(lane, x, 0.032, 17, 2.2, 0.008, 0.095);

@@ -103,7 +103,7 @@ export function playSession(
     lastHeard = 0,
     lastFrame = 0,
     yaw = 0;
-  let socket: WebSocket;
+  let socket: WebSocket | null = null;
   const held = new Set<string>();
   const axes = () => ({
     forward: Number(held.has('KeyW')) - Number(held.has('KeyS')),
@@ -111,7 +111,7 @@ export function playSession(
     turn: Number(held.has('ArrowLeft')) - Number(held.has('ArrowRight')),
   });
   function send(type: string, fields: Record<string, unknown> = {}) {
-    if (id && socket.readyState === WebSocket.OPEN)
+    if (id && socket && socket.readyState === WebSocket.OPEN)
       socket.send(JSON.stringify({ type, seq: ++seq, ...fields }));
   }
   function clear() {
@@ -120,20 +120,41 @@ export function playSession(
   }
   const self = () => state.players.find((p) => p.id === id);
   const owned = () => state.cars.find((c) => c.driver === id);
+  function disconnect(reason: string) {
+    id = '';
+    held.clear();
+    state = { players: [], cars: [] };
+    for (const civilian of civilians.values()) civilian.group.visible = false;
+    element('standing').textContent = '';
+    element('incident').hidden = true;
+    status.textContent = 'Disconnected · ' + (reason || 'session unavailable') + ' · retrying';
+    prompt.hidden = true;
+    element('objective').textContent = 'Waiting for the local session.';
+    element('driving-controls').hidden = true;
+    element('walking-controls').hidden = true;
+    setTimeout(connect, 2000);
+  }
   function connect() {
     status.textContent = 'Connecting…';
-    const address = import.meta.env.VITE_SESSION_URL || 'ws://' + location.hostname + ':8787';
-    const url = new URL(address);
-    const resume = sessionStorage.getItem('sunset-resume:'+address);
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const address = import.meta.env.VITE_SESSION_URL || `${protocol}//${location.host}/ws`;
+    const url = new URL(address, location.href);
+    const resume = sessionStorage.getItem('sunset-resume:' + address);
     if (resume) url.searchParams.set('resume', resume);
-    socket = new WebSocket(url);
+    try {
+      socket = new WebSocket(url.toString());
+    } catch {
+      socket = null;
+      disconnect('session unavailable');
+      return;
+    }
     lastHeard = performance.now();
     socket.onmessage = (event) => {
       lastHeard = performance.now();
       const m = JSON.parse(event.data);
       if (m.type === 'welcome') {
         id = m.id;
-        sessionStorage.setItem('sunset-resume:'+address,m.resume);
+        sessionStorage.setItem('sunset-resume:' + address, m.resume);
         seq = 0;
         return;
       }
@@ -143,15 +164,15 @@ export function playSession(
       if (before !== owned()?.id) clear();
       const me = self();
       if (!me) return;
-      element('standing').textContent = [me.protected?'Protected plaza':'Public waterfront',
-        me.wanted?'Wanted · roadside marker damage':'Neutral'].join(' · ');
+      element('standing').textContent = [me.protected ? 'Protected plaza' : 'Public waterfront',
+        me.wanted ? 'Wanted · roadside marker damage' : 'Neutral'].join(' · ');
       const incident = state.lastIncident;
       element('incident').hidden = !incident;
-      if (incident) element('incident').textContent = 'Incident '+incident.number+' · '+
-        (incident.driver===id?'You damaged the marker':incident.driver+' damaged the marker')+' in '+incident.car+'.';
+      if (incident) element('incident').textContent = 'Incident ' + incident.number + ' · ' +
+        (incident.driver === id ? 'You damaged the marker' : incident.driver + ' damaged the marker') + ' in ' + incident.car + '.';
       post.rotation.z = state.damaged ? 1.22 : 0;
       boardPaint.color.setHex(state.damaged ? 0x894b45 : 0xe99336);
-      markerLabel.set(state.damaged?'Damaged marker':'Test marker');
+      markerLabel.set(state.damaged ? 'Damaged marker' : 'Test marker');
       status.textContent = 'Connected · ' + id + ' · ' + state.players.length + '/2';
       const driving = !!owned();
       element('driving-controls').hidden = !driving;
@@ -168,24 +189,12 @@ export function playSession(
       prompt.hidden = !prompt.textContent;
     };
     socket.onclose = (event) => {
-      id = '';
-      held.clear();
-      state = { players: [], cars: [] };
-      for (const civilian of civilians.values()) civilian.group.visible=false;
-      element('standing').textContent='';
-      element('incident').hidden=true;
-      status.textContent =
-        'Disconnected · ' + (event.reason || 'session unavailable') + ' · retrying';
-      prompt.hidden = true;
-      element('objective').textContent = 'Waiting for the local session.';
-      element('driving-controls').hidden = true;
-      element('walking-controls').hidden = true;
-      setTimeout(connect, 2000);
+      disconnect(event.reason);
     };
   }
   connect();
   setInterval(() => {
-    if (performance.now() - lastHeard > 5500 && socket.readyState <= WebSocket.OPEN) {
+    if (socket && performance.now() - lastHeard > 5500 && socket.readyState <= WebSocket.OPEN) {
       status.textContent = 'Disconnected · session timed out';
       held.clear();
       id = '';
